@@ -1,0 +1,226 @@
+# .htaccess - Configuration de sécurité PAIILS
+# Placez ce fichier dans le dossier racine de votre projet
+
+# =========================================
+# SÉCURITÉ DES FICHIERS
+# =========================================
+
+# Protection du fichier de configuration
+<Files "config.php">
+    Order Allow,Deny
+    Deny from all
+</Files>
+
+# Protection des fichiers sensibles
+<FilesMatch "\.(log|sql|bak|backup|old)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+# Protection des fichiers de développement
+<FilesMatch "\.(git|env|ini|conf)">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+# Interdire l'accès aux dossiers système
+<DirectoryMatch "^(.*/)?logs/">
+    Order Allow,Deny
+    Deny from all
+</DirectoryMatch>
+
+<DirectoryMatch "^(.*/)?classes/">
+    Order Allow,Deny
+    Deny from all
+</DirectoryMatch>
+
+# =========================================
+# PERFORMANCE ET CACHE
+# =========================================
+
+# Activation de la compression GZIP
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript text/xml text/plain application/javascript application/x-javascript application/json
+</IfModule>
+
+# Configuration du cache navigateur
+<IfModule mod_expires.c>
+    ExpiresActive on
+    
+    # Images
+    ExpiresByType image/jpg "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/gif "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/ico "access plus 1 month"
+    ExpiresByType image/icon "access plus 1 month"
+    ExpiresByType image/x-icon "access plus 1 month"
+    
+    # CSS et JavaScript
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType text/javascript "access plus 1 week"
+    
+    # HTML
+    ExpiresByType text/html "access plus 1 hour"
+    
+    # Fonts
+    ExpiresByType application/font-woff "access plus 1 month"
+    ExpiresByType application/font-woff2 "access plus 1 month"
+    ExpiresByType application/vnd.ms-fontobject "access plus 1 month"
+    ExpiresByType font/opentype "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>
+
+# Headers de cache
+<IfModule mod_headers.c>
+    # Cache pour les ressources statiques
+    <FilesMatch "\.(css|js|png|jpg|jpeg|gif|ico|svg)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+    
+    # Pas de cache pour les pages dynamiques
+    <FilesMatch "\.(php|html)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires 0
+    </FilesMatch>
+</IfModule>
+
+# =========================================
+# SÉCURITÉ AVANCÉE
+# =========================================
+
+# Désactiver l'affichage des répertoires
+Options -Indexes
+
+# Protection contre les injections
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Bloquer les tentatives d'injection SQL communes
+    RewriteCond %{QUERY_STRING} [^a-z]+(select|insert|update|delete|drop|create|alter|exec|union|script)[^a-z] [NC]
+    RewriteRule ^(.*)$ - [F,L]
+    
+    # Bloquer les tentatives XSS
+    RewriteCond %{QUERY_STRING} (<|%3C).*script.*(>|%3E) [NC,OR]
+    RewriteCond %{QUERY_STRING} GLOBALS(=|[|%[0-9A-Z]{0,2}) [OR]
+    RewriteCond %{QUERY_STRING} _REQUEST(=|[|%[0-9A-Z]{0,2})
+    RewriteRule ^(.*)$ - [F,L]
+    
+    # Redirection HTTPS (décommentez si vous avez SSL)
+    # RewriteCond %{HTTPS} off
+    # RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# Headers de sécurité
+<IfModule mod_headers.c>
+    # Protection XSS
+    Header set X-XSS-Protection "1; mode=block"
+    
+    # Empêcher l'embedding dans des frames
+    Header set X-Frame-Options "SAMEORIGIN"
+    
+    # Forcer HTTPS (décommentez si SSL activé)
+    # Header set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    
+    # Contrôle du type de contenu
+    Header set X-Content-Type-Options "nosniff"
+    
+    # Politique de référent
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# =========================================
+# LIMITATION DU TAUX DE REQUÊTES
+# =========================================
+
+# Protection contre le spam et les attaques par force brute
+<IfModule mod_evasive24.c>
+    DOSHashTableSize    2048
+    DOSPageCount        10
+    DOSPageInterval     1
+    DOSSiteCount        50
+    DOSSiteInterval     1
+    DOSBlockingPeriod   600
+</IfModule>
+
+# =========================================
+# PAGES D'ERREUR PERSONNALISÉES
+# =========================================
+
+ErrorDocument 403 /error_403.html
+ErrorDocument 404 /error_404.html
+ErrorDocument 500 /error_500.html
+
+# =========================================
+# REDIRECTIONS ET RÉÉCRITURE D'URL
+# =========================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Redirection de www vers non-www (optionnel)
+    # RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    # RewriteRule ^(.*)$ http://%1/$1 [R=301,L]
+    
+    # Page d'accueil par défaut
+    DirectoryIndex index.html index.php
+    
+    # URLs propres pour l'administration
+    RewriteRule ^admin/?$ admin.php [L]
+    RewriteRule ^export/?$ export_interface.php [L]
+    RewriteRule ^login/?$ admin.php [L]
+</IfModule>
+
+# =========================================
+# CONFIGURATION PHP
+# =========================================
+
+<IfModule mod_php7.c>
+    # Désactiver les fonctions dangereuses
+    php_admin_value disable_functions "exec,passthru,shell_exec,system,proc_open,popen"
+    
+    # Limites de sécurité
+    php_value max_execution_time 30
+    php_value memory_limit 128M
+    php_value upload_max_filesize 2M
+    php_value post_max_size 8M
+    
+    # Sécurité des sessions
+    php_value session.cookie_httponly 1
+    php_value session.cookie_secure 1
+    php_value session.use_only_cookies 1
+    
+    # Désactiver l'affichage d'erreurs en production
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+
+# =========================================
+# PROTECTION CONTRE LE HOTLINKING
+# =========================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Autoriser seulement votre domaine pour les images
+    RewriteCond %{HTTP_REFERER} !^$
+    RewriteCond %{HTTP_REFERER} !^https?://(www\.)?votredomaine\.com [NC]
+    RewriteRule \.(jpg|jpeg|png|gif|css|js)$ - [F]
+</IfModule>
+
+# =========================================
+# LIMITATION DE TAILLE DES REQUÊTES
+# =========================================
+
+# Limiter la taille des requêtes POST (protection contre les attaques par déni de service)
+LimitRequestBody 10485760  # 10MB
+
+# =========================================
+# INFORMATIONS DE CONTACT
+# =========================================
+
+# En cas de problème, contactez: admin@paiils.org
+# Version .htaccess: 1.0
+# Dernière mise à jour: 2025
